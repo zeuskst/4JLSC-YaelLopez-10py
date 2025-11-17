@@ -14,42 +14,8 @@ import pyodbc
 from tkinter import messagebox
 
 import App
-class Registro:
-    def __init__(self):
-        self.link = (
-            "DRIVER={ODBC Driver 17 for SQL Server};"
-            "SERVER=LAPTOP-28BR3PVP\\SQLEXPRESS;"
-            "DATABASE=Base;"
-            "Trusted_Connection=yes;"
-            "Encrypt=yes;"
-            "TrustServerCertificate=yes;"
-        )
-    def Insertar(self,nombre,apellidos,telefono,estatura,edad,genero):
-        try:
-
-             conexion=pyodbc.connect(self.link)
-             cursor=conexion.cursor()
-             cursor.execute("INSERT INTO Registro (Nombre, Apellidos, Telefono, Estatura, Edad, Genero) VALUES (?,?,?,?,?,?)",
-                       (nombre,apellidos,telefono,estatura,edad,genero))
-             conexion.commit()
-             cursor.close()
-             conexion.close()
-             return True
-        except pyodbc.Error as e:
-                messagebox.showerror("Error", f"Ocurrio un error al insertar los datos:\n{str(e)}")
-                return False
-    def Buscar(self,nombre):
-        try:
-            conexion=pyodbc.connect(self.link)
-            cursor=conexion.cursor()
-            cursor.execute("SELECT * FROM Registro WHERE Nombre LIKE ?", ('%'+nombre+'%'))
-            resultado=cursor.fetchall()
-            cursor.close()
-            conexion.close()
-            return resultado
-        except pyodbc.Error as e:
-             messagebox.showerror("Error", f"Ocurrio un error al buscar los datos:\n{str(e)}")
-             return None
+from Registro import Registro
+from Validaciones import validaciones
                
             
 
@@ -76,79 +42,90 @@ def Limpiar(*args):
     _w1.Entry_buscar.delete(0,END)
     for i in _w1.Scrolledtreeview1.get_children():
         _w1.Scrolledtreeview1.delete(i)
+
 def Buscar(*args):
-    buscar=_w1.Entry_buscar.get().strip()
-    if buscar=="":
-        messagebox.showerror("Error","El campo de busqueda no puede estar vacio")
-        return
-    if not all(c.isalpha() for c in buscar):
-        messagebox.showerror("Error","El campo de busqueda solo debe contener letras")
-        return
-    registro=Registro()
-    resultado= registro.Buscar(buscar)
+
+    buscar = ""
+
+    try:
+    
+      validaciones.es_cadena_valida(_w1.Entry_buscar.get(), campo="Nombre a buscar")
+      buscar = _w1.Entry_buscar.get()
+
+    except Exception as e:
+    
+      messagebox.showerror("Error", str(e))
+      return
+
+
+
+    registro = Registro()
+    resultado = registro.Buscar(buscar)
+
+
     for i in _w1.Scrolledtreeview1.get_children():
-        _w1.treeview.delete(i)
+      _w1.Scrolledtreeview1.delete(i)
+
+
+    if not resultado:
+      messagebox.showinfo("Info", "No se encontraron registros")
+      return
+
+
+    for fila in resultado:
+       _w1.Scrolledtreeview1.insert(
+        "",
+        "end",
+        text=fila[0],
+        values=(fila[1], fila[2], fila[3], fila[4], fila[5], fila[6]))
+                                                         
+
+def MostrarTodos(*args):
+    buscartodos=Registro()
+    resultado= buscartodos.MostrarTodos()
+    for i in _w1.Scrolledtreeview1.get_children():
+        _w1.Scrolledtreeview1.delete(i)
     if not resultado:
         messagebox.showinfo("Info","No se encontraron registros")
         return
     for fila in resultado:
-       _w1.Scrolledtreeview1.insert(
-            "", "end",    
-            text=fila[0],
-            values=(fila[1], fila[2], fila[3], fila[4], fila[5], fila[6])
-        )
+        _w1.Scrolledtreeview1.insert("","end",text=fila[0],values=(fila[1],fila[2],fila[3],fila[4],fila[5],fila[6]))
 
 
 def Registrar(*args):
-    nombre = _w1.Entry_nombre.get().strip()
-    apellidos = _w1.Entry_apellidos.get().strip()
-    telefono = _w1.Entry_telefono.get().strip()
-    estatura = _w1.Entry_estatura.get().strip()
-    edad = _w1.Entry_edad.get().strip()
-    genero=_w1.selectedButton.get()
-    if nombre =="" or not all(x.isalpha() or x.isspace() for x in nombre):
-        messagebox.showerror("Error","El nombre es obligatorio y solo debe contener letras")
-        return
-    if apellidos =="" or not all(x.isalpha() or x.isspace() for x in apellidos):
-        messagebox.showerror("Error","Los apellidos son obligatorios y solo deben contener letras y espacios")
-        return
-    if telefono =="" or len(telefono)!=10 or not telefono.isdigit():
-        messagebox.showerror("Error","El telefono debe tener 10 digitos")
-        return
-    if estatura=="":
-        messagebox.showerror("Error","La estatura es obligatoria")
-        return
     try:
-      estatura = float(estatura)
-    except ValueError:
-        messagebox.showerror("Error","La estatura debe ser un numero")
-        return
-    if estatura <=0:
-        messagebox.showerror("Error","La estatura debe ser un numero positivo")
+        
+        validaciones.es_cadena_valida(_w1.Entry_nombre.get(), campo="Nombre")
+        nombre = _w1.Entry_nombre.get()
+
+        validaciones.es_cadena_valida(_w1.Entry_apellidos.get(), campo="Apellidos")
+        apellidos = _w1.Entry_apellidos.get()
+
+        validaciones.es_telefono_valido(_w1.Entry_telefono.get(), campo="Telefono")
+        telefono = _w1.Entry_telefono.get()
+
+        validaciones.es_decimal_valido(_w1.Entry_estatura.get(), campo="Estatura")
+        estatura = float(_w1.Entry_estatura.get())
+
+        validaciones.es_entero_valido(_w1.Entry_edad.get(), campo="Edad")
+        edad = int(_w1.Entry_edad.get())
+
+        genero = _w1.selectedButton.get()
+        if genero not in ["Masculino", "Femenino"]:
+            raise Exception("Debe seleccionar un genero valido.")
+
+    except Exception as e:
+       
+        messagebox.showerror("Error", str(e))
         return
 
-    if edad=="":
-        messagebox.showerror("Error","La edad es obligatoria")
-        return
-    try:
-        edad=int(edad)
-    except ValueError:
-        messagebox.showerror("Error","La edad debe ser un numero entero")
-        return
-    if edad <=0:
-        messagebox.showerror("Error","La edad debe ser un numero positivo")
-        return
-   
+    
+    register = Registro()
+    logrado = register.Insertar(nombre, apellidos, telefono, estatura, edad, genero)
 
-    if genero =="" or genero not in ["Masculino","Femenino"]:
-        messagebox.showerror("Error","Debe seleccionar un genero")
-        return
-   
-    register=Registro()
-    if register.Insertar(nombre,apellidos,telefono,estatura,edad,genero):
-        messagebox.showinfo("Exito","Registro realizado")
-    else:
-        messagebox.showerror("Error","No se pudo realizar el registro")
+    if logrado:
+        messagebox.showinfo("Exito", "Registro realizado correctamente.")
+
 
 
 if __name__ == '__main__':
